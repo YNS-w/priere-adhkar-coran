@@ -4,6 +4,8 @@
 
 Appli gratuite, sans compte et sans pub. Clique sur le lien ci-dessus puis sur le bouton « Installer l'appli sur mon PC » pour l'avoir sur ton ordinateur (Chrome ou Edge). Elle marche aussi sur téléphone (Android : menu ⋮ puis « Installer l'application » ; iPhone : Safari, Partager puis « Sur l'écran d'accueil »).
 
+📱 **Appli Android** : [télécharge l'appli ici](https://github.com/YNS-w/priere-adhkar-coran/releases/latest/download/Priere-Adhkar-Coran.apk) (fichier .apk, 2 Mo), ouvre-la puis autorise l'installation si Android le demande. Sur Android, le site affiche aussi un bouton « Télécharger l'appli Android ».
+
 🕌 **Prière** : horaires d'adhan et d'iqama de ta mosquée (Mawaqit), mosquées autour de toi, notifications avant chaque prière.
 
 📿 **Adhkar** : adhkar du matin et du soir d'après le livre de Cheikh Raslan, dans le même ordre, avec compteur et traduction française.
