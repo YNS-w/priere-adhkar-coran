@@ -13,11 +13,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE calm and devotional; one app, two rooms: the mosque timetable and the adhkar booklet
-   IDEA a two-tab pocket companion; each tab keeps its own colours (sea blue board / sky-and-dusk booklet)
-   PICTURE the countdown ring on one side, the tasbih counter on the other
-   COLOUR prayer: sea blue + coral; adhkar: sky + sun orange by day, dusk plum + rose at night
-   TYPE Manrope for the interface, Amiri for Arabic */
 :root{color-scheme:light dark}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -339,7 +334,7 @@ body[data-view=widget] #vPriere,body[data-view=widget] #vAdhkar,body[data-view=w
       <div class="mrow"><span>Son de l'alarme</span><span style="display:flex;gap:6px"><select id="mSound" aria-label="Son de l'alarme"><option value="cloche">Cloche</option><option value="bip">Bip</option><option value="doux">Doux</option><option value="aucun">Aucun son</option></select><button class="mb" id="mTest" style="min-height:40px;padding:0 12px">Tester</button></span></div>
       <div class="mrow"><span>Volume</span><input id="mVol" type="range" min="0" max="100" value="70" aria-label="Volume"></div>
       <div class="mrow"><div><span>Alarme en boucle</span><p class="msub">Sonne jusqu'à ce que tu l'arrêtes</p></div><button class="msw" id="mLoop" role="switch" aria-checked="true" aria-label="Alarme en boucle"></button></div>
-      <div class="mrow"><div><span>Notification Windows à la fin</span><p class="msub" id="mNotifSub">Utilise l'autorisation des notifications de l'onglet Prière</p></div><button class="msw" id="mNotif" role="switch" aria-checked="true" aria-label="Notification à la fin"></button></div>
+      <div class="mrow"><div><span>Notification à la fin</span><p class="msub" id="mNotifSub">Utilise l'autorisation des notifications de l'onglet Prière</p></div><button class="msw" id="mNotif" role="switch" aria-checked="true" aria-label="Notification à la fin"></button></div>
       <div class="mrow"><div><span>Relancer automatiquement</span><p class="msub">Le minuteur recommence dès qu'il se termine</p></div><button class="msw" id="mAuto" role="switch" aria-checked="false" aria-label="Relancer automatiquement"></button></div>
       <div class="mrow"><div><span>Bip de rappel à 1 minute de la fin</span></div><button class="msw" id="mWarn" role="switch" aria-checked="false" aria-label="Bip à une minute de la fin"></button></div>
     </section>
@@ -562,7 +557,7 @@ function renderNotif(){
   if(perms.notifications==="unavailable"){ st.textContent="Ton navigateur ne gère pas les notifications."; return; }
   if(perms.notifications==="denied"){
     st.append("Ton navigateur bloque les notifications de ce site : autorise-les dans ses réglages (le cadenas à gauche de l'adresse). ");
-    const b=document.createElement("button"); b.textContent="Autorisations"; b.onclick=()=>desktop.permissions.manage().then(async()=>{perms=await desktop.permissions.state().catch(()=>perms);renderNotif();},()=>{}); st.append(b);
+    const b=document.createElement("button"); b.textContent="J'ai autorisé, vérifier"; b.onclick=()=>desktop.permissions.manage().then(async()=>{perms=await desktop.permissions.state().catch(()=>perms);renderNotif();},()=>{}); st.append(b);
   } else if(prefs.on && perms.notifications!=="granted"){
     st.append("Autorisation nécessaire. ");
     const b=document.createElement("button"); b.textContent="Autoriser"; b.onclick=askPerms; st.append(b);
@@ -618,11 +613,23 @@ async function geocode(q){
 }
 const km=(a,b,c,d)=>{const R=6371,t=x=>x*Math.PI/180,x=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(x));};
 async function mosquesNear(lat,lon){
-  const q='[out:json][timeout:25];nwr["amenity"="place_of_worship"]["religion"="muslim"](around:15000,'+lat.toFixed(5)+','+lon.toFixed(5)+');out center tags 80;';
-  let j;try{const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}});j=await r.json();}catch(e){return null;}
-  const seen=new Set();
-  return (j.elements||[]).map(e=>{const la=e.lat??e.center?.lat,lo=e.lon??e.center?.lon,t=e.tags||{};return {name:t.name||t["name:fr"]||"",city:t["addr:city"]||"",street:[t["addr:housenumber"],t["addr:street"]].filter(Boolean).join(" "),d:isFinite(la)?km(lat,lon,la,lo):99};})
-    .filter(m=>m.name&&!seen.has(m.name.toLowerCase())&&seen.add(m.name.toLowerCase())).sort((a,b)=>a.d-b.d).slice(0,15);
+  const q='[out:json][timeout:20];nwr["amenity"="place_of_worship"]["religion"="muslim"](around:15000,'+lat.toFixed(5)+','+lon.toFixed(5)+');out center tags 80;';
+  const toList=els=>{const seen=new Set();return els.map(e=>{const la=e.lat??e.center?.lat,lo=e.lon??e.center?.lon,t=e.tags||{};return {name:t.name||t["name:fr"]||"",city:t["addr:city"]||"",street:[t["addr:housenumber"],t["addr:street"]].filter(Boolean).join(" "),d:isFinite(la)?km(lat,lon,la,lo):99};})
+    .filter(m=>m.name&&!seen.has(m.name.toLowerCase())&&seen.add(m.name.toLowerCase())&&m.d<=25).sort((a,b)=>a.d-b.d).slice(0,15);};
+  const tm=ms=>{try{return AbortSignal.timeout(ms);}catch(e){return undefined;}};
+  for(const [u,ms] of [["https://overpass-api.de/api/interpreter",8000],["https://overpass.private.coffee/api/interpreter",5000]]){
+    try{const r=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:tm(ms)});
+      if(r.ok){const j=await r.json().catch(()=>null); if(j&&Array.isArray(j.elements)&&!j.remark) return toList(j.elements);}}catch(e){}
+  }
+  // repli : recherche par nom sur OpenStreetMap (Nominatim)
+  const d=0.14, vb=[lon-d*1.4,lat+d,lon+d*1.4,lat-d].join(",");
+  const els=[]; let ok=false;
+  for(const w of ["mosquée","masjid","mosque"]){
+    try{const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=40&accept-language=fr&bounded=1&viewbox="+vb+"&q="+encodeURIComponent(w),{signal:tm(10000)});
+      if(r.ok){ok=true;const j=await r.json(); for(const x of j) if(x.category==="amenity"&&x.type==="place_of_worship"){const a=x.address||{}; els.push({lat:+x.lat,lon:+x.lon,tags:{name:x.name,"addr:city":a.city||a.town||a.village||"","addr:street":a.road||"","addr:housenumber":a.house_number||""}});}}}catch(e){}
+    if(w!=="mosque") await new Promise(r=>setTimeout(r,1100));
+  }
+  return ok?toList(els):null;
 }
 const slugify=x=>String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
 let nearRun=0, NEARV={};
@@ -680,7 +687,7 @@ const webDesktop={
   permissions:{
     state:async n=>{const m=NOTIF_OK()?({granted:"granted",denied:"denied",default:"prompt"}[Notification.permission]):"unavailable";if(n)return n==="notifications"?m:"unavailable";return {notifications:m,"menu-bar":"unavailable",overlay:"unavailable","full-access":"unavailable"};},
     request:async names=>{let m="unavailable";if(NOTIF_OK()&&(!names||names.includes("notifications"))){try{m={granted:"granted",denied:"denied",default:"prompt"}[await Notification.requestPermission()];}catch(e){}}return {notifications:m};},
-    manage:async()=>{}
+    manage:async()=>{if(NOTIF_OK()&&Notification.permission==="default"){try{await Notification.requestPermission();}catch(e){}}}
   },
   window:{show(){try{window.focus();}catch(e){}}}
 };
@@ -857,7 +864,7 @@ function render(){
   $("fr").setAttribute("aria-pressed",showFr);
   $("vAdhkar").style.setProperty("--fs",fs+"px");
   const a=list[idx], c=cnt[a.i]||0, finished=list.filter(doneOf).length;
-  $("title").textContent="N° "+a.num+" · "+a.t+(a.n>1?" · "+a.n+" fois"+(a.more?" (ou plus)":""):"");
+  $("title").textContent="N° "+a.num+" · \u2068"+a.t+"\u2069"+(a.n>1?" · "+a.n+" fois"+(a.more?" (ou plus)":""):"");
   $("jump").innerHTML=list.map((x,j)=>`<option value="${j}"${j===idx?" selected":""}>${doneOf(x)?"✓ ":""}${x.num}. ${x.t.replace(/[<>&]/g,"")}</option>`).join("");
   $("ok").textContent=doneOf(a)?"✓ fait":"";
   $("ar").textContent=pick(a.ar);
@@ -918,7 +925,7 @@ const QN=s=>String(s).replace(/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g,"").replace(/[آأإٱ]/g
 const FN=s=>String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/œ/g,"oe").replace(/[’'`]/g," ").replace(/[^a-z0-9\s]/g," ").replace(/\s+/g," ").trim();
 const NK=s=>FN(s).replace(/\b(al|an|ar|as|at|ad|adh|ash|az)\b/g,"").replace(/\s+/g,"");
 const SNK=SN.map(NK);
-const ALIAS={"ayatalkursi":[1,255],"ayatulkursi":[1,255],"kursi":[1,255],"versetdutrone":[1,255],"fatiha":[0,1],"amanarrasul":[1,285]};
+const ALIAS={"ayatalkursi":[1,255],"ayatulkursi":[1,255],"kursi":[1,255],"versetdutrone":[1,255],"fatiha":[0,1],"amanarrasul":[1,285],"ayatkursi":[1,255],"ayatelkursi":[1,255],"ayetkursi":[1,255],"ayetelkursi":[1,255],"amanarasul":[1,285],"versetdukursi":[1,255]};
 
 async function loadAR(){
   if(AR) return AR;
@@ -1032,7 +1039,7 @@ function openV(s,v){
    <div class="qrow"><a class="qbtn" href="https://quran.com/${s+1}/${v}/tafsirs/en-tafisr-ibn-kathir" target="_blank" rel="noopener">Lire le tafsir complet (Quran.com, anglais) ↗</a></div></section>`;
   $("qDet").querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>openV(s,+b.dataset.nav));
   $("qDet").scrollIntoView({behavior:"smooth",block:"start"});
-  if(!(t&&t.ar)) loadTaf(s,v);
+  if(!(t&&t.ar&&t.fr)) loadTaf(s,v);
   if(!FR) loadFR().then(()=>{if(FR&&sel&&sel.s===s&&sel.v===v) openV(s,v);});
 }
 function tafHTML(t){
@@ -1041,10 +1048,10 @@ function tafHTML(t){
 }
 async function loadTaf(s,v){
   const k=(s+1)+":"+v, base="https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/";
-  const get=async slug=>{try{const r=await fetch(base+slug+"/"+(s+1)+"/"+v+".json");if(!r.ok)return "";const j=await r.json();return typeof j.text==="string"?j.text.trim():"";}catch(e){return "";}};
+  const get=async slug=>{for(const b of [base,"https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir/"]){try{const r=await fetch(b+slug+"/"+(s+1)+"/"+v+".json");if(!r.ok)continue;const j=await r.json();if(typeof j.text==="string"&&j.text.trim())return j.text.trim();}catch(e){}}return "";};
   const [ar,fr]=await Promise.all([get("ar-tafsir-ibn-kathir"),get("french-mokhtasar")]);
-  if(!(sel&&sel.s===s&&sel.v===v&&$("qTaf"))) { if(ar) tafPut(k,{ar,fr}); return; }
-  if(ar||fr){ const t={ar,fr}; if(ar) tafPut(k,t); $("qTaf").innerHTML=tafHTML(t); }
+  if(!(sel&&sel.s===s&&sel.v===v&&$("qTaf"))) { if(ar&&fr) tafPut(k,{ar,fr}); return; }
+  if(ar||fr){ const t={ar,fr}; if(ar&&fr) tafPut(k,t); $("qTaf").innerHTML=tafHTML(t); }
   else { $("qTaf").innerHTML=`<p class="qsub">Tafsir indisponible pour le moment (connexion ?).</p><div class="qrow"><button class="qbtn" id="qRetry">Réessayer</button></div>`; $("qRetry").onclick=()=>{$("qTaf").innerHTML=`<p class="qsub"><span class="qload"></span>Chargement du tafsir…</p>`;loadTaf(s,v);}; }
 }
 frGet().then(a=>{if(a&&a.length===114) setFR(a);});
@@ -1172,12 +1179,20 @@ writeHms(S.dur);setMode(S.mode);paint();cPaint();cLaps();
 </script>
 
 <style>
+#dActions{position:static!important;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;max-width:580px;margin:14px auto 0;padding:0 16px}
+#dActions:empty{display:none}
+#dActions .btn{box-shadow:none}
 html.webw,html.webw body{background:#0c1d24!important}
+html.webw body{padding-bottom:0}
 html.webw .wdg{margin:0;border-radius:0;border:0;box-shadow:none;min-height:100vh;box-sizing:border-box}
 </style>
 <script>
 {
 const IS_W=!!window.IS_WIDGET;
+{const a=document.getElementById("dActions"); if(a) document.body.prepend(a);}
+if(!IS_W){let last="";const ids={priere:"vPriere",adhkar:"vAdhkar",recherche:"vRecherche",minuteur:"vMinuteur"};
+  const sync=()=>{const el=document.getElementById(ids[document.body.dataset.view]||"vPriere"); if(!el) return; const c=getComputedStyle(el).backgroundColor; if(c&&c!==last&&c!=="rgba(0, 0, 0, 0)"){last=c;document.documentElement.style.background=c;}};
+  sync(); setInterval(sync,300);}
 const pin=document.getElementById("wPin"); if(pin) pin.style.display="none";
 const op=document.getElementById("wOpen");
 if(op){ op.title="Revenir à l'appli complète"; op.setAttribute("aria-label",op.title);
