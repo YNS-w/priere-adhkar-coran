@@ -133,7 +133,7 @@ body[data-view=widget] #vPriere,body[data-view=widget] #vAdhkar,body[data-view=w
       <div class="mcity"><input id="nearCity" type="text" autocomplete="off" placeholder="ou ta ville / code postal" aria-label="Ville ou code postal"><button id="nearGo" aria-label="Chercher les mosquées autour de cette ville">Chercher</button></div>
       <div class="mst" id="nearSt" aria-live="polite"></div>
       <ul class="mlist" id="nearList"></ul>
-      <p class="ad" style="font-size:11px;color:var(--mute);margin:0">Position approximative trouvée grâce à ta connexion internet. Liste des mosquées : © les contributeurs d'OpenStreetMap.</p>
+      <p class="ad" style="font-size:11px;color:var(--mute);margin:0">Ta position sert seulement à chercher les mosquées proches et n'est pas enregistrée. Si tu refuses la localisation, la position est approximative : tape alors ta ville ou ton code postal. Liste des mosquées : © les contributeurs d'OpenStreetMap.</p>
     </div>
     <div class="mor"><span>ou colle le lien Mawaqit</span></div>
     <label for="mosqIn" class="vh">Lien Mawaqit de la mosquée</label>
@@ -613,23 +613,29 @@ async function geocode(q){
 }
 const km=(a,b,c,d)=>{const R=6371,t=x=>x*Math.PI/180,x=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(x));};
 async function mosquesNear(lat,lon){
-  const q='[out:json][timeout:20];nwr["amenity"="place_of_worship"]["religion"="muslim"](around:15000,'+lat.toFixed(5)+','+lon.toFixed(5)+');out center tags 80;';
-  const toList=els=>{const seen=new Set();return els.map(e=>{const la=e.lat??e.center?.lat,lo=e.lon??e.center?.lon,t=e.tags||{};return {name:t.name||t["name:fr"]||"",city:t["addr:city"]||"",street:[t["addr:housenumber"],t["addr:street"]].filter(Boolean).join(" "),d:isFinite(la)?km(lat,lon,la,lo):99};})
-    .filter(m=>m.name&&!seen.has(m.name.toLowerCase())&&seen.add(m.name.toLowerCase())&&m.d<=25).sort((a,b)=>a.d-b.d).slice(0,15);};
+  const MAXKM=15;
+  const q='[out:json][timeout:20];nwr["amenity"="place_of_worship"]["religion"="muslim"](around:'+(MAXKM*1000)+','+lat.toFixed(5)+','+lon.toFixed(5)+');out center tags 120;';
   const tm=ms=>{try{return AbortSignal.timeout(ms);}catch(e){return undefined;}};
-  for(const [u,ms] of [["https://overpass-api.de/api/interpreter",8000],["https://overpass.private.coffee/api/interpreter",5000]]){
-    try{const r=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:tm(ms)});
-      if(r.ok){const j=await r.json().catch(()=>null); if(j&&Array.isArray(j.elements)&&!j.remark) return toList(j.elements);}}catch(e){}
-  }
-  // repli : recherche par nom sur OpenStreetMap (Nominatim)
-  const d=0.14, vb=[lon-d*1.4,lat+d,lon+d*1.4,lat-d].join(",");
-  const els=[]; let ok=false;
-  for(const w of ["mosquée","masjid","mosque"]){
-    try{const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=40&accept-language=fr&bounded=1&viewbox="+vb+"&q="+encodeURIComponent(w),{signal:tm(10000)});
-      if(r.ok){ok=true;const j=await r.json(); for(const x of j) if(x.category==="amenity"&&x.type==="place_of_worship"){const a=x.address||{}; els.push({lat:+x.lat,lon:+x.lon,tags:{name:x.name,"addr:city":a.city||a.town||a.village||"","addr:street":a.road||"","addr:housenumber":a.house_number||""}});}}}catch(e){}
-    if(w!=="mosque") await new Promise(r=>setTimeout(r,1100));
-  }
-  return ok?toList(els):null;
+  const toList=els=>{const seen=new Set();return els.map(e=>{const la=e.lat??e.center?.lat,lo=e.lon??e.center?.lon,t=e.tags||{};return {name:t.name||t["name:fr"]||"",city:t["addr:city"]||"",street:[t["addr:housenumber"],t["addr:street"]].filter(Boolean).join(" "),d:isFinite(la)?km(lat,lon,la,lo):99};})
+    .sort((a,b)=>a.d-b.d).filter(m=>{const k=m.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9\u0600-\u06ff]+/g,"");return m.name&&!/^(mosqu[ée]e|mosque|masjid|mosquee|salle de pri[eè]re)$/i.test(m.name.trim())&&m.d<=MAXKM&&!seen.has(k)&&seen.add(k);}).slice(0,20);};
+  const overpass=(async()=>{
+    try{const r=await fetch(WORKER+"/near?lat="+lat.toFixed(5)+"&lon="+lon.toFixed(5),{signal:tm(25000)}); if(r.ok){const j=await r.json(); if(j&&Array.isArray(j.elements)) return j.elements;}}catch(e){}
+    for(const [u,ms] of [["https://overpass-api.de/api/interpreter",8000]]){
+      try{const r=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:tm(ms)});
+        if(r.ok){const j=await r.json().catch(()=>null); if(j&&Array.isArray(j.elements)&&!j.remark) return j.elements;}}catch(e){}
+    }
+    return null;})();
+  const byName=(async()=>{
+    const d=0.14, vb=[lon-d*1.4,lat+d,lon+d*1.4,lat-d].join(","); const els=[]; let ok=false;
+    for(const w of ["mosquée","masjid","mosque","islamique"]){
+      try{const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=50&accept-language=fr&bounded=1&viewbox="+vb+"&q="+encodeURIComponent(w),{signal:tm(10000)});
+        if(r.ok){ok=true;const j=await r.json(); for(const x of j) if(x.category==="amenity"&&x.type==="place_of_worship"){const a=x.address||{}; els.push({lat:+x.lat,lon:+x.lon,tags:{name:x.name,"addr:city":a.city||a.town||a.village||"","addr:street":a.road||"","addr:housenumber":a.house_number||""}});}}}catch(e){}
+      if(w!=="islamique") await new Promise(r=>setTimeout(r,1100));
+    }
+    return ok?els:null;})();
+  const [o,n]=await Promise.all([overpass,byName]);
+  if(!o&&!n) return null;
+  return toList((o||[]).concat(n||[]));
 }
 const slugify=x=>String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
 let nearRun=0, NEARV={};
@@ -639,8 +645,8 @@ async function showNear(loc){
   nst('<span class="sp"></span>Recherche des mosquées autour de '+(loc.label||"toi").replace(/[<>&]/g,"")+"…");
   const L=await mosquesNear(loc.lat,loc.lon); if(run!==nearRun)return;
   if(!L){nst("La liste des mosquées n'a pas pu être chargée. Réessaie dans un instant.");return;}
-  if(!L.length){nst("Aucune mosquée trouvée à moins de 15 km.");$("nearList").innerHTML="";return;}
-  nst(L.length+" mosquée"+(L.length>1?"s":"")+" autour de "+(loc.label||"toi").replace(/[<>&]/g,"")+". Je cherche leur page Mawaqit…");
+  if(!L.length){nst("Aucune mosquée trouvée à moins de 15 km"+(loc.approx?" de ta position approximative : tape ta ville ou ton code postal.":"."));$("nearList").innerHTML="";return;}
+  nst(L.length+" mosquée"+(L.length>1?"s":"")+" autour de "+(loc.label||"toi").replace(/[<>&]/g,"")+(loc.approx?" (position approximative)":"")+". Je cherche leur page Mawaqit…");
   const esc2=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   $("nearList").innerHTML=L.map((m,i)=>`<li data-i="${i}"><div><div class="nm">${esc2(m.name)}</div><div class="ad">${m.d<1?Math.round(m.d*1000)+" m":m.d.toFixed(1).replace(".",",")+" km"}${m.street||m.city?" · "+esc2([m.street,m.city].filter(Boolean).join(", ")):""}</div></div><div class="act"><span class="sp"></span></div></li>`).join("");
   let found=0;
@@ -653,10 +659,19 @@ async function showNear(loc){
     if(v){found++;NEARV[i]=v;rowAct(i,'<button data-pick="'+i+'">Choisir</button>');}
     else rowAct(i,'<a href="https://www.google.com/search?q='+encodeURIComponent("site:mawaqit.net "+m.name+" "+city)+'" target="_blank" rel="noopener">Chercher ↗</a>');
   }
-  nst(found?found+" mosquée"+(found>1?"s":"")+" trouvée"+(found>1?"s":"")+" sur Mawaqit : clique sur « Choisir ». Pour les autres, « Chercher » t'aide à trouver le lien.":"Je n'ai pas trouvé leur page Mawaqit automatiquement : utilise « Chercher », puis colle le lien plus bas.");
+  nst((found?found+" mosquée"+(found>1?"s":"")+" trouvée"+(found>1?"s":"")+" sur Mawaqit : clique sur « Choisir ». Pour les autres, « Chercher » t'aide à trouver le lien.":"Je n'ai pas trouvé leur page Mawaqit automatiquement : utilise « Chercher », puis colle le lien plus bas.")+(loc.approx?" Position approximative : si ces mosquées sont loin de chez toi, tape ta ville ou ton code postal.":""));
 }
 $("nearList").addEventListener("click",e=>{const b=e.target.closest("button[data-pick]");if(!b)return;const v=NEARV[+b.dataset.pick];if(!v)return;nearRun++;$("nearList").innerHTML="";nst("");$("mosqPanel").hidden=true;applyMosque(v);});
-$("nearMe").onclick=async()=>{ if(!await needAccess(nst))return; nst('<span class="sp"></span>Je cherche ta position approximative…'); let loc=null; try{loc=await locateIP();}catch(e){} if(!loc){nst("Position introuvable. Tape ta ville ou ton code postal.");$("nearCity").focus();return;} showNear(loc); };
+function locateGPS(){return new Promise(res=>{ if(!navigator.geolocation) return res(null);
+  navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy}),()=>res(null),{enableHighAccuracy:true,timeout:15000,maximumAge:300000}); });}
+async function placeName(lat,lon){try{const r=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=fr&lat="+lat.toFixed(5)+"&lon="+lon.toFixed(5));const j=await r.json();const a=j.address||{};return a.city||a.town||a.village||a.municipality||a.suburb||"";}catch(e){return "";}}
+$("nearMe").onclick=async()=>{ if(!await needAccess(nst))return;
+  nst('<span class="sp"></span>Je cherche ta position… (autorise la localisation si ton navigateur te le demande)');
+  let loc=null; const g=await locateGPS();
+  if(g){ const city=await placeName(g.lat,g.lon); loc={lat:g.lat,lon:g.lon,label:city||"toi"}; }
+  else { try{loc=await locateIP();}catch(e){} if(loc) loc.approx=true; }
+  if(!loc){nst("Position introuvable. Tape ta ville ou ton code postal.");$("nearCity").focus();return;}
+  showNear(loc); };
 const cityGo=async()=>{const q=$("nearCity").value.trim(); if(q.length<2){$("nearCity").focus();return;} if(!await needAccess(nst))return; nst('<span class="sp"></span>Je cherche « '+q.replace(/[<>&]/g,"")+" »…"); let loc=null; try{loc=await geocode(q);}catch(e){} if(!loc){nst("Ville introuvable. Essaie avec le code postal.");return;} try{localStorage.setItem("near.city",q);}catch(e){} showNear(loc);};
 $("nearGo").onclick=cityGo; $("nearCity").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();cityGo();}});
 try{$("nearCity").value=localStorage.getItem("near.city")||"";}catch(e){}
