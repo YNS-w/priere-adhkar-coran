@@ -9,6 +9,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prière">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>window.APP_CONFIG={WORKER:"https://priere-relais.priere-adhkar.workers.dev"};</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -30,6 +34,9 @@ body:not([data-view=priere]) #vPriere,body:not([data-view=adhkar]) #vAdhkar,body
 .views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;border:1px solid var(--line);margin-bottom:14px;background:color-mix(in srgb,var(--ink) 4%,transparent)}
 .views button{border:0;border-radius:12px;min-height:44px;font-weight:800;font-size:14px;padding:0 2px;background:transparent;color:var(--mute)}
 .views button[aria-current=page]{background:var(--acc);color:var(--accInk)}
+@media(max-width:400px){.views button{font-size:12.5px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:340px){.views{gap:2px;padding:3px}.views button{font-size:11.5px;padding:0 1px}}
+.P .msheet{overflow:auto;align-items:start}.P .mbox{max-height:calc(100dvh - 32px);overflow:auto;margin:auto 0}
 .dbar{position:fixed;inset-inline-end:14px;bottom:14px;display:flex;gap:8px;z-index:5}
 .dbar .btn{border:0;border-radius:12px;padding:10px 14px;min-height:44px;background:#0f6b80;color:#fff;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.2)}
 .dbar .btn.alt{background:#fff;color:#0f2730}
@@ -1196,6 +1203,7 @@ writeHms(S.dur);setMode(S.mode);paint();cPaint();cLaps();
 <style>
 #dActions{position:static!important;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;max-width:580px;margin:14px auto 0;padding:0 16px}
 #dActions:empty{display:none}
+#mSound,#nBefore,#jump{font-size:16px}
 #dActions .btn{box-shadow:none}
 html.webw,html.webw body{background:#0c1d24!important}
 html.webw body{padding-bottom:0}
