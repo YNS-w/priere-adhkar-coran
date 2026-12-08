@@ -1203,6 +1203,8 @@ writeHms(S.dur);setMode(S.mode);paint();cPaint();cLaps();
 <style>
 #dActions{position:static!important;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;max-width:580px;margin:14px auto 0;padding:0 16px}
 #dActions:empty{display:none}
+body.hasApk #instBtn{display:none!important}
+#apkBtn{text-decoration:none;display:inline-flex;align-items:center;gap:8px}
 #mSound,#nBefore,#jump{font-size:16px}
 #dActions .btn{box-shadow:none}
 html.webw,html.webw body{background:#0c1d24!important}
@@ -1242,6 +1244,20 @@ async function openWidget(){
   if(!w) location.hash="widget";
 }
 const mob=/Android|iPhone|iPad/i.test(navigator.userAgent);
+// Android : lien vers l'appli (APK) - caché dans l'appli elle-même et quand le site est déjà installé
+{const inApp=document.referrer.startsWith("android-app://")||sessionStorage.getItem("inApk")==="1";
+ if(inApp) try{sessionStorage.setItem("inApk","1");}catch(e){}
+ const standalone=matchMedia("(display-mode: standalone)").matches;
+ if(!IS_W&&/Android/i.test(navigator.userAgent)&&!inApp&&!standalone){
+  const act=document.getElementById("dActions");
+  const a=document.createElement("a"); a.className="btn inst"; a.id="apkBtn";
+  a.href="https://github.com/YNS-w/priere-adhkar-coran/releases/latest/download/Priere-Adhkar-Coran.apk";
+  a.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>';
+  a.append("Télécharger l'appli Android");
+  a.title="Fichier .apk (2 Mo). Ouvre-le après le téléchargement et autorise l'installation si Android le demande.";
+  act.prepend(a);
+  document.body.classList.add("hasApk");
+ }}
 if(!IS_W&&!mob){
   const act=document.getElementById("dActions");
   const b=document.createElement("button"); b.className="btn inst wbtn"; b.id="wdgBtn";
